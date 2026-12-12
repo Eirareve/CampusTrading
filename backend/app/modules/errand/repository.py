@@ -16,6 +16,12 @@ def _visible(stmt: Select) -> Select:
     )
 
 
+def _like_pattern(keyword: str) -> str:
+    """转义 LIKE 通配符，避免用户输入 % 或 _ 时命中全部数据。"""
+    escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 def get_by_id(db: Session, errand_id: int) -> Errand | None:
     stmt = _visible(select(Errand).where(Errand.id == errand_id))
     return db.scalars(stmt).first()
@@ -49,12 +55,12 @@ def paginate(
     if accepter_id is not None:
         conditions.append(Errand.accepter_id == accepter_id)
     if keyword:
-        pattern = f"%{keyword}%"
+        pattern = _like_pattern(keyword)
         conditions.append(
             or_(
-                Errand.start_location.like(pattern),
-                Errand.end_location.like(pattern),
-                Errand.item_desc.like(pattern),
+                Errand.start_location.like(pattern, escape="\\"),
+                Errand.end_location.like(pattern, escape="\\"),
+                Errand.item_desc.like(pattern, escape="\\"),
             )
         )
 

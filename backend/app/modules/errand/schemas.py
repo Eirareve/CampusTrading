@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, StringConstraints
 
 ErrandStatus = Literal["pending", "in_progress", "pending_confirm", "completed"]
-HallStatus = Literal["pending", "in_progress"]
+HallStatus = ErrandStatus
 SortField = Literal["created_at", "id"]
 SortOrder = Literal["asc", "desc"]
 
@@ -49,6 +49,10 @@ class UserBrief(BaseModel):
 
 class ErrandListItem(BaseModel):
     id: str
+    publisher_id: str
+    publisher_nickname: str
+    accepter_id: str | None = None
+    accepter_nickname: str | None = None
     publisher: UserBrief
     accepter: UserBrief | None = None
     start_location: str
@@ -57,11 +61,18 @@ class ErrandListItem(BaseModel):
     item_desc: str
     status: ErrandStatus
     accepted_at: UtcDatetime | None = None
+    delivered_at: UtcDatetime | None = None
+    completed_at: UtcDatetime | None = None
     created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class ErrandDetail(BaseModel):
     id: str
+    publisher_id: str
+    publisher_nickname: str
+    accepter_id: str | None = None
+    accepter_nickname: str | None = None
     publisher: UserBrief
     accepter: UserBrief | None = None
     start_location: str
@@ -74,6 +85,7 @@ class ErrandDetail(BaseModel):
     delivered_at: UtcDatetime | None = None
     completed_at: UtcDatetime | None = None
     created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class ErrandPage(BaseModel):

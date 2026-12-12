@@ -33,12 +33,12 @@ COMMON_ERROR_RESPONSES = {
     "",
     response_model=ApiResponse[ErrandPage],
     summary="任务大厅",
-    description="公开任务大厅，仅展示待接单与进行中的任务，支持关键词检索与分页。",
+    description="公开任务大厅，默认展示全部未下架任务，支持按四种状态、关键词检索与分页。",
 )
 def list_errands(
     db: SessionDep,
     page: Annotated[int, Query(ge=1, description="页码，从 1 开始")] = 1,
-    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 10,
     keyword: Annotated[str | None, Query(max_length=100)] = None,
     status_filter: Annotated[HallStatus | None, Query(alias="status")] = None,
     sort: SortField = "created_at",
@@ -74,54 +74,6 @@ def create_errand(
         data=service.create(db, user, payload),
         message="发布成功",
     )
-
-
-@router.get(
-    "/mine",
-    response_model=ApiResponse[ErrandPage],
-    summary="我的发布",
-    description="查看本人发布的全部跑腿任务（含历史状态）。",
-    responses=COMMON_ERROR_RESPONSES,
-)
-def list_my_errands(
-    user: CurrentUser,
-    db: SessionDep,
-    page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
-    status_filter: Annotated[ErrandStatus | None, Query(alias="status")] = None,
-):
-    data = service.list_mine(
-        db,
-        user=user,
-        page=page,
-        page_size=page_size,
-        status=status_filter,
-    )
-    return success_response(data=data)
-
-
-@router.get(
-    "/accepted",
-    response_model=ApiResponse[ErrandPage],
-    summary="我的接单任务",
-    description="查看本人接取的全部跑腿任务（含已完成的历史记录）。",
-    responses=COMMON_ERROR_RESPONSES,
-)
-def list_accepted_errands(
-    user: CurrentUser,
-    db: SessionDep,
-    page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
-    status_filter: Annotated[ErrandStatus | None, Query(alias="status")] = None,
-):
-    data = service.list_accepted(
-        db,
-        user=user,
-        page=page,
-        page_size=page_size,
-        status=status_filter,
-    )
-    return success_response(data=data)
 
 
 @personal_router.get(

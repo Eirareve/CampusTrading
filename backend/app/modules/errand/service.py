@@ -22,7 +22,7 @@ from app.modules.errand.schemas import (
 )
 
 ALL_STATUSES: tuple[str, ...] = ("pending", "in_progress", "pending_confirm", "completed")
-HALL_STATUSES: tuple[str, ...] = ("pending", "in_progress")
+HALL_STATUSES: tuple[str, ...] = ALL_STATUSES
 
 
 def _brief(user: User) -> UserBrief:
@@ -41,6 +41,10 @@ def _contact_for(errand: Errand, viewer_id: int | None) -> str | None:
 def _to_list_item(errand: Errand) -> ErrandListItem:
     return ErrandListItem(
         id=str(errand.id),
+        publisher_id=str(errand.publisher_id),
+        publisher_nickname=errand.publisher.nickname,
+        accepter_id=str(errand.accepter_id) if errand.accepter_id is not None else None,
+        accepter_nickname=errand.accepter.nickname if errand.accepter else None,
         publisher=_brief(errand.publisher),
         accepter=_brief(errand.accepter) if errand.accepter else None,
         start_location=errand.start_location,
@@ -49,13 +53,20 @@ def _to_list_item(errand: Errand) -> ErrandListItem:
         item_desc=errand.item_desc,
         status=errand.status,
         accepted_at=errand.accepted_at,
+        delivered_at=errand.delivered_at,
+        completed_at=errand.completed_at,
         created_at=errand.created_at,
+        updated_at=errand.updated_at,
     )
 
 
 def _to_detail(errand: Errand, viewer_id: int | None) -> ErrandDetail:
     return ErrandDetail(
         id=str(errand.id),
+        publisher_id=str(errand.publisher_id),
+        publisher_nickname=errand.publisher.nickname,
+        accepter_id=str(errand.accepter_id) if errand.accepter_id is not None else None,
+        accepter_nickname=errand.accepter.nickname if errand.accepter else None,
         publisher=_brief(errand.publisher),
         accepter=_brief(errand.accepter) if errand.accepter else None,
         start_location=errand.start_location,
@@ -68,6 +79,7 @@ def _to_detail(errand: Errand, viewer_id: int | None) -> ErrandDetail:
         delivered_at=errand.delivered_at,
         completed_at=errand.completed_at,
         created_at=errand.created_at,
+        updated_at=errand.updated_at,
     )
 
 
@@ -77,6 +89,14 @@ def _not_found() -> AppError:
 
 def _forbidden(message: str) -> AppError:
     return AppError(code="FORBIDDEN", status_code=403, message=message)
+
+
+def _self_accept_not_allowed() -> AppError:
+    return AppError(
+        code="SELF_ACCEPT_NOT_ALLOWED",
+        status_code=409,
+        message="不能接取自己发布的任务",
+    )
 
 
 def _already_accepted() -> AppError:
@@ -142,44 +162,6 @@ def list_hall(
         statuses=statuses,
         keyword=keyword,
         order_by=_orders(sort, order),
-    )
-    return _page(items, total, page, page_size)
-
-
-def list_mine(
-    db: Session,
-    *,
-    user: User,
-    page: int,
-    page_size: int,
-    status: ErrandStatus | None,
-) -> ErrandPage:
-    items, total = repository.paginate(
-        db,
-        page=page,
-        page_size=page_size,
-        statuses=(status,) if status else ALL_STATUSES,
-        publisher_id=user.id,
-        order_by=_orders("created_at", "desc"),
-    )
-    return _page(items, total, page, page_size)
-
-
-def list_accepted(
-    db: Session,
-    *,
-    user: User,
-    page: int,
-    page_size: int,
-    status: ErrandStatus | None,
-) -> ErrandPage:
-    items, total = repository.paginate(
-        db,
-        page=page,
-        page_size=page_size,
-        statuses=(status,) if status else ALL_STATUSES,
-        accepter_id=user.id,
-        order_by=(Errand.accepted_at.desc(), Errand.id.desc()),
     )
     return _page(items, total, page, page_size)
 
@@ -275,7 +257,7 @@ def create(db: Session, user: User, payload: ErrandCreateInput) -> ErrandDetail:
 def accept(db: Session, user: User, errand_id: int) -> ErrandDetail:
     errand = _get_visible(db, errand_id)
     if errand.publisher_id == user.id:
-        raise _forbidden("不能接取自己发布的任务")
+        raise _self_accept_not_allowed()
     if errand.accepter_id is not None:
         raise _already_accepted()
     if errand.status != "pending":
@@ -286,12 +268,13 @@ def accept(db: Session, user: User, errand_id: int) -> ErrandDetail:
         db.rollback()
         latest = _get_visible(db, errand_id)
         if latest.publisher_id == user.id:
-            raise _forbidden("不能接取自己发布的任务")
+            raise _self_accept_not_allowed()
         if latest.accepter_id is not None:
             raise _already_accepted()
         raise _invalid_state("当前任务状态不允许接单")
 
     db.commit()
+    db.expire_all()
     return _to_detail(_get_visible(db, errand_id), user.id)
 
 
@@ -311,6 +294,7 @@ def deliver(db: Session, user: User, errand_id: int) -> ErrandDetail:
         raise _invalid_state("当前任务状态不允许确认送达")
 
     db.commit()
+    db.expire_all()
     return _to_detail(_get_visible(db, errand_id), user.id)
 
 
@@ -330,4 +314,5 @@ def complete(db: Session, user: User, errand_id: int) -> ErrandDetail:
         raise _invalid_state("任务尚未送达，不能确认完成")
 
     db.commit()
+    db.expire_all()
     return _to_detail(_get_visible(db, errand_id), user.id)

@@ -61,7 +61,7 @@ def client(monkeypatch):
                    (5, 'spam_usr', 'h', '测试封禁号', '13800000005', 'user', 0)"""
         )
     Errand.__table__.create(engine)
-    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=True)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
     with testing_session() as db:
         db.add_all(
@@ -157,27 +157,62 @@ def client(monkeypatch):
     engine.dispose()
 
 
-def test_hall_only_shows_pending_and_in_progress(client):
+def test_hall_lists_all_normal_statuses(client):
     response = client.get(API)
 
     assert response.status_code == 200
     body = response.json()
     assert body["code"] == "SUCCESS"
-    assert body["data"]["total"] == 2
-    assert [item["id"] for item in body["data"]["items"]] == ["302", "301"]
+    assert body["data"]["page_size"] == 10
+    assert body["data"]["total"] == 4
+    assert [item["id"] for item in body["data"]["items"]] == ["302", "301", "303", "304"]
     assert all("contact_info" not in item for item in body["data"]["items"])
+
+    first = body["data"]["items"][0]
+    assert first["publisher_id"] == first["publisher"]["id"]
+    assert first["publisher_nickname"] == first["publisher"]["nickname"]
+    assert first["accepter_id"] == first["accepter"]["id"]
+    assert first["accepter_nickname"] == first["accepter"]["nickname"]
+    assert "delivered_at" in first
+    assert "completed_at" in first
+    assert "updated_at" in first
+
+    pending_item = next(item for item in body["data"]["items"] if item["id"] == "301")
+    assert pending_item["accepter_id"] is None
+    assert pending_item["accepter_nickname"] is None
 
 
 def test_hall_filters_and_validation(client):
+    assert client.get(API, params={"status": "pending"}).json()["data"]["total"] == 1
     assert client.get(API, params={"status": "in_progress"}).json()["data"]["total"] == 1
+    assert client.get(API, params={"status": "pending_confirm"}).json()["data"]["total"] == 1
+    completed = client.get(API, params={"status": "completed"}).json()["data"]
+    assert completed["total"] == 1
+    assert completed["items"][0]["id"] == "304"
+    assert completed["items"][0]["status"] == "completed"
+    assert completed["items"][0]["publisher_id"] == "2"
+    assert completed["items"][0]["accepter_id"] == "4"
+    assert completed["items"][0]["delivered_at"] is not None
+    assert completed["items"][0]["completed_at"] is not None
+    assert "contact_info" not in completed["items"][0]
     assert client.get(API, params={"keyword": "打印"}).json()["data"]["items"][0]["id"] == "302"
-    assert client.get(API, params={"status": "completed"}).status_code == 422
+    assert client.get(API, params={"status": "unknown"}).status_code == 422
     assert client.get(API, params={"page_size": 101}).status_code == 422
+
+
+def test_hall_keyword_escapes_like_wildcards(client):
+    assert client.get(API, params={"keyword": "%"}).json()["data"]["total"] == 0
+    assert client.get(API, params={"keyword": "_"}).json()["data"]["total"] == 0
+    assert client.get(API, params={"keyword": "打印"}).json()["data"]["total"] == 1
 
 
 def test_detail_contact_visibility(client):
     visitor = client.get(f"{API}/301").json()["data"]
     assert visitor["contact_info"] is None
+    assert visitor["publisher_id"] == visitor["publisher"]["id"]
+    assert visitor["publisher_nickname"] == visitor["publisher"]["nickname"]
+    assert visitor["accepter_id"] is None
+    assert "updated_at" in visitor
 
     other_user = client.get(f"{API}/301", headers=_headers(2)).json()["data"]
     assert other_user["contact_info"] is None
@@ -187,6 +222,8 @@ def test_detail_contact_visibility(client):
 
     accepter = client.get(f"{API}/302", headers=_headers(2)).json()["data"]
     assert accepter["contact_info"] == "13800000003"
+    assert accepter["accepter_id"] == accepter["accepter"]["id"]
+    assert accepter["accepter_nickname"] == accepter["accepter"]["nickname"]
 
     completed = client.get(f"{API}/304", headers=_headers(2)).json()["data"]
     assert completed["contact_info"] is None
@@ -210,6 +247,9 @@ def test_create_errand_defaults_contact_to_user_phone(client):
     assert body["code"] == "SUCCESS"
     assert body["data"]["status"] == "pending"
     assert body["data"]["publisher"]["id"] == "2"
+    assert body["data"]["publisher_id"] == "2"
+    assert body["data"]["publisher_nickname"] == body["data"]["publisher"]["nickname"]
+    assert body["data"]["accepter_id"] is None
     assert body["data"]["contact_info"] == "13800000002"
     assert body["data"]["fee_cents"] == 450
 
@@ -258,8 +298,8 @@ def test_accept_flow_duplicate_and_self_accept(client):
     assert duplicate.json()["code"] == "ERRAND_ALREADY_ACCEPTED"
 
     self_accept = client.post(f"{API}/301/accept", headers=_headers(3))
-    assert self_accept.status_code == 403
-    assert self_accept.json()["code"] == "FORBIDDEN"
+    assert self_accept.status_code == 409
+    assert self_accept.json()["code"] == "SELF_ACCEPT_NOT_ALLOWED"
 
     created = client.post(
         API,
@@ -272,7 +312,8 @@ def test_accept_flow_duplicate_and_self_accept(client):
         headers=_headers(4),
     ).json()["data"]
     own_task = client.post(f"{API}/{created['id']}/accept", headers=_headers(4))
-    assert own_task.status_code == 403
+    assert own_task.status_code == 409
+    assert own_task.json()["code"] == "SELF_ACCEPT_NOT_ALLOWED"
 
 
 def test_deliver_and_complete_flow(client):
@@ -310,30 +351,13 @@ def test_state_conflicts(client):
     assert complete_in_progress.json()["code"] == "INVALID_STATE_TRANSITION"
 
 
-def test_my_published_and_accepted_lists(client):
-    mine = client.get(f"{API}/mine", headers=_headers(3))
-    assert mine.status_code == 200
-    assert [item["id"] for item in mine.json()["data"]["items"]] == ["302", "301"]
-
-    accepted = client.get(f"{API}/accepted", headers=_headers(2))
-    assert accepted.status_code == 200
-    assert [item["id"] for item in accepted.json()["data"]["items"]] == ["302", "303"]
-
-    completed_only = client.get(
-        f"{API}/accepted", params={"status": "completed"}, headers=_headers(4)
-    )
-    assert [item["id"] for item in completed_only.json()["data"]["items"]] == ["304"]
-
-    assert client.get(f"{API}/mine").status_code == 401
-
-
 def test_pagination_meta(client):
     response = client.get(API, params={"page": 1, "page_size": 1})
 
     data = response.json()["data"]
     assert data["page"] == 1
     assert data["page_size"] == 1
-    assert data["total"] == 2
+    assert data["total"] == 4
     assert len(data["items"]) == 1
 
 
@@ -381,5 +405,7 @@ def test_personal_errands_list_and_detail(client):
 def test_errand_routes_mounted_in_main_app():
     paths = set(main_app.openapi()["paths"])
     assert "/api/v1/errands" in paths
+    assert "/api/v1/errands/mine" not in paths
+    assert "/api/v1/errands/accepted" not in paths
     assert "/api/v1/users/me/errands" in paths
     assert "/api/v1/users/me/errands/{errand_id}" in paths
