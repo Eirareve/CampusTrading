@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import AppPagination from '@/components/AppPagination.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ItemThumb from '@/components/ItemThumb.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { profileAdminApi } from './api'
 import { CONTENT, availableAction, detailPath, titleOf } from './model'
@@ -36,7 +37,7 @@ function act(row) {
       <el-table :data="items" row-key="id" style="width: 100%" aria-label="我的记录">
         <el-table-column :label="meta.title" min-width="280"><template #default="{ row }">
           <div class="pa-record">
-            <img v-if="kind === 'products'" class="pa-thumb" :src="row.cover_url || '/illustrations/campus-desk-books.jpg'" alt="" />
+            <ItemThumb v-if="kind === 'products'" class="pa-thumb" :src="row.cover_url || ''" :alt="row.title" />
             <div class="pa-record__body"><p class="pa-record__title">{{ titleOf(row) }}</p>
               <p class="pa-muted">{{ kind === 'lost-found' ? `${row.item_type === 'lost' ? '寻物启事' : '拾物招领'} · ${row.location}` : kind === 'errands' ? row.item_desc : row.category_name || '闲置物品' }}</p>
             </div>

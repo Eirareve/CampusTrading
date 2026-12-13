@@ -6,7 +6,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import DemoNotice from './DemoNotice.vue'
 import { profileAdminApi } from './api'
-import { CONTENT, titleOf, availableAction } from './model'
+import { CONTENT, titleOf, availableAction, canShowContact, accepterNameOf } from './model'
 import { useProfileAdminAction, useProfileAdminError } from './useProfileAdmin'
 import { formatCentsToYuan, formatUtcToLocal } from '@/utils/format'
 const route = useRoute(), auth = useAuthStore(), report = useProfileAdminError()
@@ -14,8 +14,7 @@ const kind = computed(() => route.params.kind), admin = computed(() => Boolean(r
 const meta = computed(() => CONTENT[kind.value]), item = ref(null), loading = ref(false), error = ref('')
 const { pending, perform } = useProfileAdminAction()
 const action = computed(() => !admin.value && availableAction(kind.value, item.value, auth.userInfo?.id))
-const contactVisible = computed(() => item.value?.moderation_status === 'normal' &&
-  !({ products: ['off_shelf'], 'lost-found': ['resolved'], errands: ['completed'] }[kind.value] || []).includes(item.value?.status))
+const contactVisible = computed(() => !admin.value && canShowContact(kind.value, item.value))
 const back = computed(() => admin.value ? { to: `/admin/${kind.value}`, label: '返回管理列表' } :
   route.query.from === 'accepted' ? { to: '/profile/errands', label: '我的接单任务' } : { to: `/profile/posts?tab=${kind.value}`, label: '我的发布' })
 let sequence = 0
@@ -48,20 +47,23 @@ const steps = [ ['pending', '待接单', 'created_at'], ['in_progress', '进行�
         <div class="ct-panel__header pa-detail-heading"><div><p class="ct-eyebrow">记录 #{{ item.id }}</p><h2>{{ titleOf(item) }}</h2></div><StatusTag :type="meta.tag" :status="item.status" /></div>
         <div class="ct-panel__body">
           <el-alert v-if="item.moderation_status === 'taken_down'" type="warning" :closable="false" :title="`此内容已违规下架：${item.taken_down_reason || '请联系管理员'}`" class="pa-alert" />
+          <el-alert v-if="item.is_deleted" type="info" :closable="false" title="此内容已删除，当前仅展示管理记录。" class="pa-alert" />
           <div class="pa-detail-grid">
-            <img v-if="kind === 'products'" class="pa-product-image" :src="item.cover_url || '/illustrations/campus-desk-books.jpg'" alt="商品展示图" />
+            <el-image v-if="!admin && (kind === 'products' || (kind === 'lost-found' && item.image_url))" class="pa-product-image" :src="item.cover_url || item.image_url || ''" fit="contain" :alt="kind === 'products' ? '商品图片' : '失物照片'">
+              <template #error><div class="pa-image-empty">{{ item.cover_url || item.image_url ? '图片暂不可用' : '暂无图片' }}</div></template>
+            </el-image>
             <dl class="pa-facts">
               <template v-if="kind !== 'lost-found'"><dt>{{ kind === 'products' ? '价格' : '跑腿费' }}</dt><dd class="ct-mono pa-price">¥ {{ formatCentsToYuan(item.price_cents ?? item.fee_cents) }}</dd></template>
               <template v-if="kind === 'products'"><dt>分类</dt><dd>{{ item.category_name || '闲置物品' }}</dd></template>
               <template v-if="kind === 'lost-found'"><dt>类型</dt><dd>{{ item.item_type === 'lost' ? '寻物启事' : '拾物招领' }}</dd><dt>地点</dt><dd>{{ item.location }}</dd></template>
-              <template v-if="kind === 'errands'"><dt>取件起点</dt><dd>{{ item.start_location }}</dd><dt>送达终点</dt><dd>{{ item.end_location }}</dd><dt>接单人</dt><dd>{{ item.accepter_nickname || '等待接单' }}</dd></template>
+              <template v-if="kind === 'errands'"><dt>取件起点</dt><dd>{{ item.start_location }}</dd><dt>送达终点</dt><dd>{{ item.end_location }}</dd><dt>接单人</dt><dd>{{ accepterNameOf(item) }}</dd></template>
               <dt>发布者</dt><dd>{{ item.publisher_nickname }}</dd>
-              <dt>联系方式</dt><dd data-testid="contact-info">{{ contactVisible && item.contact_info ? item.contact_info : '已隐藏，当前状态不再公开联系方式' }}</dd>
+              <template v-if="!admin"><dt>联系方式</dt><dd data-testid="contact-info">{{ contactVisible ? item.contact_info || '暂未提供联系方式' : '已隐藏，当前状态不再公开联系方式' }}</dd></template>
               <dt>发布时间</dt><dd>{{ formatUtcToLocal(item.created_at) }}</dd>
             </dl>
           </div>
           <h3 class="pa-section-title">{{ kind === 'errands' ? '任务说明' : '详细描述' }}</h3><p class="pa-description">{{ item.description || item.item_desc }}</p>
-          <template v-if="kind === 'errands'">
+          <template v-if="kind === 'errands' && !admin">
             <h3 class="pa-section-title">任务进度</h3>
             <el-steps direction="vertical" :active="item.status === 'completed' ? 4 : steps.findIndex(step => step[0] === item.status)" finish-status="success">
               <el-step v-for="step in steps" :key="step[0]" :title="step[1]" :description="item[step[2]] ? formatUtcToLocal(item[step[2]]) : '尚未发生'" />

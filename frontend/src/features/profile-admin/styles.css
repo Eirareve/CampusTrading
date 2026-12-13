@@ -36,6 +36,8 @@
 .pa-detail-heading h2 { margin-top: 6px; font-family: var(--ct-font-serif); font-size: var(--ct-font-size-xl); overflow-wrap: anywhere; }
 .pa-detail-grid { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
 .pa-product-image { width: 280px; max-width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--ct-radius-md); }
+.pa-image-empty { display: grid; place-items: center; height: 100%; background: var(--ct-bg-canvas); color: var(--ct-text-tertiary); font-size: var(--ct-font-size-sm); }
+.pa-thumb .item-thumb__empty { font-size: 10px; }
 .pa-facts { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 14px 20px; margin: 0; flex: 1; min-width: 230px; }
 .pa-facts dt { color: var(--ct-text-tertiary); font-size: var(--ct-font-size-sm); }
 .pa-facts dd { margin: 0; color: var(--ct-text-primary); overflow-wrap: anywhere; }
