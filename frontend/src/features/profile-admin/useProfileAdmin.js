@@ -73,7 +73,11 @@ export function useProfileAdminAction() {
       ElMessage.success(label + '成功')
       await refresh?.()
     } catch (cause) {
-      if (!['cancel', 'close'].includes(cause)) ElMessage.error(report(cause))
+      if (!['cancel', 'close'].includes(cause)) {
+        ElMessage.error(report(cause))
+        // Another participant or administrator may have changed the record.
+        if ((cause.status || cause.response?.status) === 409) await refresh?.()
+      }
     } finally { pending.value = '' }
   }
   return { pending, perform }
