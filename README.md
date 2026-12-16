@@ -138,14 +138,15 @@ docker compose ps
 | `errands` | 跑腿任务 |
 | `admin_audit_logs` | 管理员操作日志 |
 
-**必须执行增量迁移**（为 `lost_found_items` 补充图片存储字段）：
+新库按顺序导入 `init/01_schema.sql` 和 `init/02_seed.sql` 即可，建表时已经包含失物照片字段及约束。手动导入方式见[数据库文档](db/README.md)。
+
+**仅升级旧库时执行一次迁移。** 先备份并检查 `lost_found_items` 表。仅当 `image_content_type` 和 `image_data` 均不存在时，在 `db/` 目录执行以下命令。若只缺一列，请先核对表结构。
 
 ```powershell
-# Docker 环境（在 db/ 目录下执行）
-Get-Content migrations/01_lost_found_images.sql -Raw | docker compose exec -T mysql mysql -uroot -proot_dev_123456 campus_trading_platform
+docker compose cp migrations/01_lost_found_images.sql mysql:/tmp/01_lost_found_images.sql
+docker compose exec mysql mysql -uroot -p -e "SOURCE /tmp/01_lost_found_images.sql"
 ```
 
-本机 MySQL 8 或 WSL2 MySQL 的手动导入方式见 [数据库文档](db/README.md)，需依次执行 `scripts/reset_local_mysql.sql`、`init/01_schema.sql`、`init/02_seed.sql` 和 `migrations/01_lost_found_images.sql`。
 
 ### 3. 配置并启动后端
 

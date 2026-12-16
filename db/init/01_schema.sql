@@ -158,6 +158,13 @@ CREATE TABLE IF NOT EXISTS `lost_found_items` (
                                                               COMMENT '发布时间（UTC）',
   `updated_at`        DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
                                                               COMMENT '更新时间（UTC）',
+  `image_content_type` VARCHAR(32) NULL COMMENT '失物照片的实际 MIME 类型',
+  `image_data` MEDIUMBLOB NULL COMMENT '失物照片原始文件',
+  CONSTRAINT `chk_lost_found_image` CHECK (
+    (`image_data` IS NULL AND `image_content_type` IS NULL)
+    OR (`image_data` IS NOT NULL AND `image_content_type` IS NOT NULL
+        AND `image_content_type` IN ('image/jpeg', 'image/png', 'image/webp'))
+  ),
   PRIMARY KEY (`id`),
   KEY `idx_lf_hall` (`is_deleted`, `moderation_status`, `status`, `created_at`, `id`),
   KEY `idx_lf_type_hall` (`is_deleted`, `moderation_status`, `item_type`, `status`, `created_at`, `id`),
