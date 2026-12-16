@@ -20,7 +20,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const loading = ref(true)
-const notFound = ref(false)
+const loadError = ref('')
 const acting = ref(false)
 const item = ref(null)
 
@@ -85,12 +85,14 @@ const action = computed(() => {
 
 async function load() {
   loading.value = true
-  notFound.value = false
+  loadError.value = ''
+  item.value = null
   try {
     item.value = await fetchErrandDetail(route.params.id)
-  } catch {
-    notFound.value = true
-    item.value = null
+  } catch (err) {
+    loadError.value = err.response?.status === 404
+      ? '该任务不存在或已被删除'
+      : '无法加载详情，请刷新后重试'
   } finally {
     loading.value = false
   }
@@ -157,10 +159,6 @@ onMounted(load)
             <StatusTag type="errand" :status="item.status" size="small" />
           </div>
 
-          <div v-if="item.image_url" class="detail-image">
-            <img :src="item.image_url" :alt="item.item_desc" />
-          </div>
-
           <div class="detail-route">
             <div class="detail-route__head">
               <MapPin :size="15" :stroke-width="1.5" />
@@ -184,7 +182,9 @@ onMounted(load)
             </div>
             <div class="ct-kv__row">
               <span class="ct-kv__label">联系方式</span>
-              <span class="ct-kv__value ct-num">{{ item.contact_info }}</span>
+              <span class="ct-kv__value ct-num">
+                {{ item.status === 'completed' ? '已完成已隐藏' : item.contact_info || '接单后可见' }}
+              </span>
             </div>
             <div class="ct-kv__row">
               <span class="ct-kv__label">发布者</span>
@@ -244,8 +244,8 @@ onMounted(load)
         </div>
       </template>
 
-      <div v-else-if="notFound" class="ct-panel__body">
-        <EmptyState description="该任务不存在或已被删除">
+      <div v-else-if="loadError" class="ct-panel__body">
+        <EmptyState :description="loadError">
           <router-link to="/errands">
             <el-button type="primary">返回任务大厅</el-button>
           </router-link>
@@ -272,20 +272,6 @@ onMounted(load)
   font-size: var(--ct-font-size-2xl);
   font-weight: 600;
   color: var(--ct-accent);
-}
-
-.detail-image {
-  margin-bottom: 16px;
-  border-radius: var(--ct-radius-md);
-  border: 1px solid var(--ct-border);
-  overflow: hidden;
-}
-
-.detail-image img {
-  width: 100%;
-  max-height: 320px;
-  object-fit: cover;
-  display: block;
 }
 
 .detail-route {
