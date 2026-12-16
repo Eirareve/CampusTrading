@@ -44,7 +44,6 @@ const rules = {
   fee: [{ required: true, validator: validateFee, trigger: 'blur' }],
   item_desc: [{ required: true, message: '请填写任务说明', trigger: 'blur' }],
   contact_info: [
-    { required: true, message: '请输入联系方式', trigger: 'blur' },
     { max: 100, message: '联系方式不超过 100 个字符', trigger: 'blur' },
   ],
 }
@@ -132,10 +131,10 @@ async function handleSubmit() {
             />
           </el-form-item>
 
-          <el-form-item label="联系方式" prop="contact_info">
+          <el-form-item label="联系方式（选填）" prop="contact_info">
             <el-input
               v-model="form.contact_info"
-              placeholder="手机号或微信，便于接单同学联系"
+              placeholder="选填，不填默认使用账号绑定的手机号"
               maxlength="100"
               show-word-limit
             />

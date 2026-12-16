@@ -1,7 +1,7 @@
 # 失物招领 & 跑腿服务 · 接口对接要求（前端提案）
 
 > - **提出方**：前端（失物招领 / 跑腿模块）
-> - **状态**：待后端确认。后端实现前请逐条核对，字段名、状态值与路径以本文为准；如有调整，请同步回前端。
+> - **状态**：已联调通过（后端已按本文实现，前端已切换到真实接口）。
 > - **日期**：2026-11-26
 > - **适用范围**：`/api/v1` 前缀下的失物招领与跑腿服务接口（健康检查 `GET /health` 不在此列）。
 
@@ -264,11 +264,10 @@ pending（待接单）──接单──▶ in_progress（进行中）──确�
 
 ---
 
-## 6. 前端当前实现状态（mock → 联调切换）
+## 6. 前端当前实现状态（已切换真实接口）
 
-- 前端业务代码已按上述契约完成，但后端接口尚未实现，故当前数据与交互来自本地 mock：
-  - 接口封装：[`frontend/src/api/lostFound.js`](../frontend/src/api/lostFound.js)、[`frontend/src/api/errand.js`](../frontend/src/api/errand.js)
-  - mock 数据源：[`frontend/src/api/mock/lostFound.js`](../frontend/src/api/mock/lostFound.js)、[`frontend/src/api/mock/errand.js`](../frontend/src/api/mock/errand.js)
-- 每个接口函数内均以 `// TODO(阶段3): return request.xxx(...)` 标注了对应的真实请求调用。
-- 后端按本文实现接口后，只需把 `src/api/*.js` 中的 mock 调用替换为注释中的 `request` 调用，**页面代码无需改动**。
-- 前端 mock 对权限做了简化（如「认领」未区分发起认领与发布者确认），联调时以本文第 5 节为准，并按后端实现同步微调按钮显隐逻辑。
+- 失物招领与跑腿模块已全部接入真实后端接口，本地 mock 已移除：
+  - 失物招领封装：[`frontend/src/api/lostFound.js`](../frontend/src/api/lostFound.js) —— 列表 / 详情 / 带图发布 / 编辑 / 完结
+  - 跑腿封装：[`frontend/src/api/errand.js`](../frontend/src/api/errand.js) 与 [`frontend/src/api/errand-adapter.js`](../frontend/src/api/errand-adapter.js) —— 列表 / 详情 / 发布 / 接单 / 送达 / 完成
+- 页面统一通过 `@/utils/request` 发起请求，接口路径与字段以本文第 1–5 节为准。
+- 权限与按钮显隐已按第 5 节实现：完结仅发布者、接单需登录且非发布者、送达仅接单人、完成仅发布者。

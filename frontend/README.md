@@ -58,8 +58,7 @@ frontend/src/
 │   ├── user.js               # 当前用户资料查询与修改（/users/me）
 │   ├── lostFound.js          # 失物招领：列表 / 详情 / 带图发布 / 编辑 / 完结
 │   ├── errand.js             # 跑腿：列表 / 详情 / 发布 / 接单 / 送达 / 完成
-│   ├── errand-adapter.js     # 跑腿查询参数清洗与响应字段展平适配
-│   └── mock/                 # 早期本地 mock 备份（当前真实流程已不引用）
+│   └── errand-adapter.js     # 跑腿查询参数清洗与响应字段展平适配
 ├── features/profile-admin/   # 个人中心（我的发布/接单）与管理后台共用模块
 │   ├── api.js                # 真实 /users/me/* 与 /admin/* 请求封装（可选演示模式）
 │   ├── adapter.js            # 对齐 docs/admin-api.md 的 PATCH /status 与字段归一化

@@ -6,7 +6,6 @@ import { fetchErrandList } from '@/api/errand'
 import AppPagination from '@/components/AppPagination.vue'
 import EditorialIllustration from '@/components/EditorialIllustration.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import ItemThumb from '@/components/ItemThumb.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -154,8 +153,6 @@ onMounted(fetchList)
             :to="`/errands/${item.id}`"
             class="er-item"
           >
-            <ItemThumb :src="item.image_url" :alt="item.item_desc" class="er-item__thumb" />
-
             <div class="er-item__main">
               <div class="er-item__head">
                 <span class="er-item__fee ct-mono">¥{{ formatCentsToYuan(item.fee_cents) }}</span>
@@ -231,10 +228,6 @@ onMounted(fetchList)
   padding: 16px 4px;
   border-bottom: 1px solid var(--ct-border);
   transition: var(--ct-transition);
-}
-
-.er-item__thumb {
-  margin-top: 2px;
 }
 
 .er-item__main {
