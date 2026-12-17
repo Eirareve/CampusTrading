@@ -9,6 +9,10 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.response import ApiResponse, success_response
 
+from pathlib import Path
+
+from fastapi.staticfiles import StaticFiles
+
 settings = get_settings()
 
 configure_logging(settings.log_level)
@@ -23,6 +27,10 @@ app = FastAPI(
 
 register_exception_handlers(app)
 configure_cors(app, settings)
+
+static_dir = Path(__file__).resolve().parents[1] / "static"
+static_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 app.include_router(
     api_router,
