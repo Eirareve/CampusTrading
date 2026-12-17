@@ -4,6 +4,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 ProductStatus = Literal["on_sale", "off_shelf"]
+MyProductStatus = Literal["all", "on_sale", "off_shelf", "taken_down"]
+ProductSort = Literal["created_at", "price"]
+SortOrder = Literal["asc", "desc"]
 
 
 def format_utc_iso(value: datetime | str | None) -> str | None:
@@ -18,6 +21,19 @@ def format_utc_iso(value: datetime | str | None) -> str | None:
         return text_val.replace(" ", "T") + "Z"
     dt = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
     return dt.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+class ProductCategoryItem(BaseModel):
+    id: int
+    code: str
+    name: str
+    sort_order: int
+
+
+class ProductImageUploadData(BaseModel):
+    url: str
+    file_size_bytes: int
+    mime_type: str
 
 
 class ProductItem(BaseModel):
@@ -67,22 +83,23 @@ class ProductOffShelfData(BaseModel):
 
 
 class ProductUpdate(BaseModel):
-    title: str | None = None
+    title: str | None = Field(default=None, max_length=64)
     price: str | None = None
     price_cents: int | None = None
     description: str | None = None
-    category_id: int | None = None
-    contact_info: str | None = None
+    category_id: int | None = Field(default=None, gt=0)
+    contact_info: str | None = Field(default=None, max_length=100)
+    images: list[str] | None = Field(default=None, max_length=6)
 
 
 class ProductCreate(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=64)
     price: str | None = None
     price_cents: int | None = None
-    description: str
-    category_id: int
-    contact_info: str
-    images: list[str] = Field(default_factory=list)
+    description: str = Field(min_length=1)
+    category_id: int = Field(gt=0)
+    contact_info: str = Field(min_length=1, max_length=100)
+    images: list[str] = Field(default_factory=list, max_length=6)
 
 
 class PersonalProductItem(BaseModel):

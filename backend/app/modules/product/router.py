@@ -1,27 +1,34 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, File, HTTPException, Path, Query, UploadFile
 
 from app.core.dependencies import CurrentUser, SessionDep
 from app.core.response import ApiResponse, success_response
 
+from .image_upload import save_product_image
 from .schema import (
+    MyProductStatus,
     PersonalProductItem,
     PersonalProductPage,
+    ProductCategoryItem,
     ProductCreate,
     ProductDetailData,
+    ProductImageUploadData,
     ProductListData,
     ProductOffShelfData,
-    ProductStatus,
+    ProductSort,
     ProductUpdate,
+    SortOrder,
 )
 from .service import (
     create_product,
     get_personal_product_detail,
     get_product_detail,
     get_products_from_db,
+    list_categories,
     list_personal_products,
     off_shelf_product,
+    on_shelf_product,
     update_product,
 )
 
@@ -34,9 +41,38 @@ def get_products(
     db: SessionDep,
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    keyword: Annotated[str | None, Query(max_length=100)] = None,
+    category_id: Annotated[int | None, Query(gt=0)] = None,
+    sort: ProductSort = "created_at",
+    order: SortOrder = "desc",
 ):
-    data = get_products_from_db(db, page, page_size)
+    data = get_products_from_db(
+        db,
+        page,
+        page_size,
+        keyword=keyword.strip() if keyword else None,
+        category_id=category_id,
+        sort=sort,
+        order=order,
+    )
     return success_response(data=data)
+
+
+@router.get("/categories", response_model=ApiResponse[list[ProductCategoryItem]])
+def get_product_categories(db: SessionDep):
+    return success_response(data=list_categories(db))
+
+
+@router.post("/images", response_model=ApiResponse[ProductImageUploadData])
+def upload_product_image(
+    user: CurrentUser,
+    file: Annotated[UploadFile, File()],
+):
+    url, size, mime = save_product_image(file)
+    return success_response(
+        data=ProductImageUploadData(url=url, file_size_bytes=size, mime_type=mime),
+        message="图片上传成功",
+    )
 
 
 @router.get("/{product_id}", response_model=ApiResponse[ProductDetailData])
@@ -53,6 +89,15 @@ def off_shelf(product_id: Annotated[int, Path(gt=0)], user: CurrentUser, db: Ses
     return success_response(
         data=ProductOffShelfData(id=product_id, status="off_shelf"),
         message="下架成功",
+    )
+
+
+@router.put("/{product_id}/on-shelf", response_model=ApiResponse[ProductOffShelfData])
+def on_shelf(product_id: Annotated[int, Path(gt=0)], user: CurrentUser, db: SessionDep):
+    on_shelf_product(db, product_id, user.id)
+    return success_response(
+        data=ProductOffShelfData(id=product_id, status="on_sale"),
+        message="上架成功",
     )
 
 
@@ -81,7 +126,7 @@ def get_my_products(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     keyword: Annotated[str | None, Query(max_length=100)] = None,
-    status: ProductStatus | None = None,
+    status: MyProductStatus = "all",
 ):
     keyword_value = keyword.strip() if keyword else None
     data = list_personal_products(
