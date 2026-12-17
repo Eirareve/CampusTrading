@@ -2,14 +2,20 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Copy, RefreshCw } from 'lucide-vue-next'
-import { fetchProductDetail, formatProductPrice, offShelfProduct } from './productApi'
+import { Copy, PenLine, RefreshCw, RotateCcw } from 'lucide-vue-next'
+import {
+  fetchProductDetail,
+  formatProductPrice,
+  offShelfProduct,
+  onShelfProduct,
+} from '@/api/product'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatUtcToLocal } from '@/utils/format'
-import ProductCover from './ProductCover.vue'
+import ProductCover from '@/components/ProductCover.vue'
+import ProductEditDialog from '@/components/ProductEditDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -17,6 +23,8 @@ const authStore = useAuthStore()
 
 const loading = ref(true)
 const offShelving = ref(false)
+const onShelving = ref(false)
+const editVisible = ref(false)
 const notFound = ref(false)
 const errorMessage = ref('')
 const product = ref(null)
@@ -34,6 +42,8 @@ const isSeller = computed(
     String(product.value.seller_id) === String(authStore.userInfo?.id || '')
 )
 const canOffShelf = computed(() => isSeller.value && isOnSale.value && !isTakenDown.value)
+const canOnShelf = computed(() => isSeller.value && !isOnSale.value && !isTakenDown.value)
+const canEdit = computed(() => isSeller.value && !isTakenDown.value)
 const canContact = computed(() => isOnSale.value && Boolean(product.value?.contact_info))
 const publishedAt = computed(() =>
   formatUtcToLocal(product.value?.created_at, { fallback: '--' })
@@ -103,10 +113,36 @@ async function handleOffShelf() {
     await offShelfProduct(product.value.id)
     ElMessage.success('商品已下架')
     await load()
-  } catch {
-    // request.js 已统一弹出错误提示
+  } catch (error) {
+    // request.js 已统一弹出错误提示；状态冲突时刷新最新数据
+    if (error?.response?.status === 409) await load()
   } finally {
     offShelving.value = false
+  }
+}
+
+async function handleOnShelf() {
+  if (!product.value || onShelving.value) return
+  try {
+    await ElMessageBox.confirm('重新上架后该商品会回到商品大厅。确认上架？', '重新上架', {
+      confirmButtonText: '确认上架',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+
+  onShelving.value = true
+  try {
+    await onShelfProduct(product.value.id)
+    ElMessage.success('商品已重新上架')
+    await load()
+  } catch (error) {
+    // request.js 已统一弹出错误提示；状态冲突时刷新最新数据
+    if (error?.response?.status === 409) await load()
+  } finally {
+    onShelving.value = false
   }
 }
 
@@ -238,6 +274,21 @@ onMounted(load)
 
               <div class="product-detail__actions">
                 <el-button
+                  v-if="canEdit"
+                  :icon="PenLine"
+                  @click="editVisible = true"
+                >
+                  编辑商品
+                </el-button>
+                <el-button
+                  v-if="canOnShelf"
+                  :icon="RotateCcw"
+                  :loading="onShelving"
+                  @click="handleOnShelf"
+                >
+                  重新上架
+                </el-button>
+                <el-button
                   v-if="canOffShelf"
                   type="danger"
                   plain
@@ -271,6 +322,12 @@ onMounted(load)
         </EmptyState>
       </div>
     </section>
+
+    <ProductEditDialog
+      v-model="editVisible"
+      :product="product"
+      @saved="load"
+    />
   </div>
 </template>
 
