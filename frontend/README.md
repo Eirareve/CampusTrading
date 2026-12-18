@@ -235,7 +235,7 @@ const fetchList = () => { /* 请求后端列表 */ }
 全站业务接口已全部接入 `request`（统一代理 `/api/v1`）：
 
 - **认证与资料**：`src/api/auth.js`、`src/api/user.js` 对接 `/auth/login`、`/auth/register`、`/users/me`；页面刷新时由 `useAuthStore().hydrateSession()` 自动校验登录态并同步最新角色/封禁状态。
-- **二手交易**：`src/views/products/productApi.js` 对接 `/products` 列表、详情、发布与卖家下架（`PUT /products/{id}/off-shelf`）。
+- **二手交易**：`src/api/product.js` 对接 `/products` 列表、详情、发布、编辑、图片上传、分类、下架与重新上架。
 - **失物招领**：`src/api/lostFound.js` 对接 `/lost-found`（支持 `FormData` 带图发布 `/lost-found/with-image`、编辑与发布者完结）。
 - **跑腿服务**：`src/api/errand.js` 与 `errand-adapter.js` 对接 `/errands` 全流转接口，自动过滤空查询参数并将嵌套 `publisher`/`accepter` 字段展平。
 - **个人中心与管理后台**：`src/features/profile-admin/api.js` 与 `adapter.js` 默认走真实后端（`/users/me/{kind}` 与 `/admin/*`，遵循 [管理后台契约](../docs/admin-api.md) 的 `PATCH .../status` 规范）；仅在本地 `.env.local` 显式设置 `VITE_PROFILE_ADMIN_MOCK=true` 时才开启纯前端演示入口。

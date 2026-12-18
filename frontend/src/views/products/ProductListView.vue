@@ -4,83 +4,72 @@ import { useRouter } from 'vue-router'
 import { ArrowRight, Plus, RefreshCw } from 'lucide-vue-next'
 import {
   PRODUCT_CATEGORIES,
-  fetchAllProducts,
+  fetchProductCategories,
+  fetchProductsPage,
   formatProductPrice,
-} from './productApi'
+} from '@/api/product'
 import AppPagination from '@/components/AppPagination.vue'
 import EditorialIllustration from '@/components/EditorialIllustration.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import StatusTag from '@/components/StatusTag.vue'
-import ProductCover from './ProductCover.vue'
+import ProductCover from '@/components/ProductCover.vue'
 
 const router = useRouter()
 
 const keyword = ref('')
 const selectedCategory = ref(null)
+const sortMode = ref('created_at:desc')
 const page = ref(1)
 const pageSize = ref(12)
-const allItems = ref([])
+const items = ref([])
+const total = ref(0)
+const categories = ref(PRODUCT_CATEGORIES.map((category) => ({ ...category })))
 const loading = ref(true)
 const loadError = ref('')
 
-const quickCategories = [
+const quickCategories = computed(() => [
   { label: '全部闲置', value: null },
-  ...PRODUCT_CATEGORIES.map((category) => ({
+  ...categories.value.map((category) => ({
     label: category.name,
     value: category.id,
   })),
-]
-
-const selectedCategoryName = computed(
-  () =>
-    PRODUCT_CATEGORIES.find((category) => category.id === selectedCategory.value)?.name ||
-    ''
-)
-
-const filteredItems = computed(() => {
-  const search = keyword.value.trim().toLowerCase()
-  return allItems.value.filter((item) => {
-    const matchCategory =
-      selectedCategory.value == null ||
-      Number(item.category_id) === Number(selectedCategory.value) ||
-      (selectedCategoryName.value && item.category_name === selectedCategoryName.value)
-
-    if (!matchCategory) return false
-    if (!search) return true
-
-    const haystack = [item.title, item.seller_name, item.category_name]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-    return haystack.includes(search)
-  })
-})
-
-const total = computed(() => filteredItems.value.length)
-
-const pagedItems = computed(() => {
-  const start = (page.value - 1) * pageSize.value
-  return filteredItems.value.slice(start, start + pageSize.value)
-})
+])
 
 const hasFilters = computed(
   () => Boolean(keyword.value.trim()) || selectedCategory.value != null
 )
+
+async function loadCategories() {
+  categories.value = await fetchProductCategories()
+}
 
 async function loadProducts() {
   loading.value = true
   loadError.value = ''
 
   try {
-    allItems.value = await fetchAllProducts()
-    // 筛选/分页后当前页可能越界，自动回到第一页
-    if (page.value > 1 && pagedItems.value.length === 0 && total.value > 0) {
+    const [sort, order] = sortMode.value.split(':')
+    const data = await fetchProductsPage({
+      page: page.value,
+      page_size: pageSize.value,
+      keyword: keyword.value,
+      category_id: selectedCategory.value,
+      sort,
+      order,
+    })
+    items.value = data.items
+    total.value = data.total
+
+    // 服务端分页后当前页可能越界，回到第一页重新取数
+    if (page.value > 1 && items.value.length === 0 && total.value > 0) {
       page.value = 1
+      await loadProducts()
     }
   } catch (error) {
-    allItems.value = []
+    items.value = []
+    total.value = 0
     loadError.value =
       error?.response?.data?.message ||
       error?.message ||
@@ -92,6 +81,7 @@ async function loadProducts() {
 
 function handleSearch() {
   page.value = 1
+  loadProducts()
 }
 
 function handleCategoryChange() {
@@ -100,25 +90,37 @@ function handleCategoryChange() {
     selectedCategory.value = null
   }
   page.value = 1
+  loadProducts()
 }
 
 function selectCategory(value) {
   selectedCategory.value = value
   page.value = 1
+  loadProducts()
+}
+
+function handleSortChange() {
+  page.value = 1
+  loadProducts()
 }
 
 function handlePageChange(payload) {
   page.value = payload.page
   pageSize.value = payload.pageSize
+  loadProducts()
 }
 
 function clearFilters() {
   keyword.value = ''
   selectedCategory.value = null
   page.value = 1
+  loadProducts()
 }
 
-onMounted(loadProducts)
+onMounted(() => {
+  loadCategories()
+  loadProducts()
+})
 </script>
 
 <template>
@@ -182,11 +184,22 @@ onMounted(loadProducts)
           @change="handleCategoryChange"
         >
           <el-option
-            v-for="category in PRODUCT_CATEGORIES"
+            v-for="category in categories"
             :key="category.id"
             :label="category.name"
             :value="category.id"
           />
+        </el-select>
+        <el-select
+          v-model="sortMode"
+          aria-label="排序方式"
+          style="width: 150px"
+          @change="handleSortChange"
+        >
+          <el-option label="最新发布" value="created_at:desc" />
+          <el-option label="最早发布" value="created_at:asc" />
+          <el-option label="价格从低到高" value="price:asc" />
+          <el-option label="价格从高到低" value="price:desc" />
         </el-select>
       </template>
     </SearchBar>
@@ -212,9 +225,9 @@ onMounted(loadProducts)
           </EmptyState>
         </div>
 
-        <div v-else-if="pagedItems.length" class="product-grid">
+        <div v-else-if="items.length" class="product-grid">
           <router-link
-            v-for="item in pagedItems"
+            v-for="item in items"
             :key="item.id"
             :to="`/products/${item.id}`"
             class="product-card"
