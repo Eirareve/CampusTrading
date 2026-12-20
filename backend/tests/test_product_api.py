@@ -52,8 +52,12 @@ def client(monkeypatch):
         )
         conn.exec_driver_sql(
             """CREATE TABLE product_categories (
-                id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL,
-                sort_order INTEGER NOT NULL DEFAULT 0)"""
+                id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL,
+                name TEXT NOT NULL,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                is_enabled BOOLEAN NOT NULL DEFAULT 1
+            )"""
         )
         conn.exec_driver_sql(
             """CREATE TABLE products (
@@ -165,10 +169,26 @@ def test_create_product_uses_authenticated_seller_id(client):
         "contact_info": "13800000003",
         "images": [],
     }
-    assert client.post(API, json=payload).status_code == 401
-    assert client.post(API, json=payload, headers=_headers(5)).status_code == 403
 
-    created = client.post(API, json=payload, headers=_headers(3))
+    # 验证认证与账号权限
+    assert client.post(API, json=payload).status_code == 401
+    assert client.post(
+        API, json=payload, headers=_headers(5)
+    ).status_code == 403
+
+    # 验证不允许发布无图片商品
+    assert client.post(
+        API, json=payload, headers=_headers(3)
+    ).status_code == 400
+
+    # 提供合法格式的商品图片地址
+    payload["images"] = [
+        "/static/uploads/products/test_keyboard_1.jpg"
+    ]
+
+    created = client.post(
+        API, json=payload, headers=_headers(3)
+    )
     assert created.status_code == 200
     new_id = created.json()["data"]["id"]
 
@@ -176,6 +196,7 @@ def test_create_product_uses_authenticated_seller_id(client):
     assert detail["seller_id"] == "3"
     assert detail["seller_name"] == "周同学"
     assert detail["price_cents"] == 19950
+    assert detail["images"] == payload["images"]
 
 
 def test_off_shelf_and_update_enforce_ownership_and_state(client):

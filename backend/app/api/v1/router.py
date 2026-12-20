@@ -4,6 +4,8 @@ from app.modules.admin import router as admin_router
 from app.modules.auth import router as auth_router
 from app.modules.errand import router as errand_router
 from app.modules.lost_found import router as lost_found_router
+from app.modules.message import router as message_router
+from app.modules.message import websocket as message_ws
 from app.modules.product import router as product_router
 from app.modules.user import router as user_router
 
@@ -58,4 +60,14 @@ api_router.include_router(
 api_router.include_router(
     admin_router.router,
     prefix="/admin",
+)
+
+api_router.include_router(
+    message_router.router,
+    prefix="/messages",
+)
+
+api_router.include_router(
+    message_ws.router,
+    prefix="/messages",
 )

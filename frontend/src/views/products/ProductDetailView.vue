@@ -2,13 +2,14 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Copy, PenLine, RefreshCw, RotateCcw } from 'lucide-vue-next'
+import { Copy, MessageCircle, PenLine, RefreshCw, RotateCcw } from 'lucide-vue-next'
 import {
   fetchProductDetail,
   formatProductPrice,
   offShelfProduct,
   onShelfProduct,
 } from '@/api/product'
+import { createConversation } from '@/api/message'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -25,6 +26,7 @@ const loading = ref(true)
 const offShelving = ref(false)
 const onShelving = ref(false)
 const editVisible = ref(false)
+const contacting = ref(false)
 const notFound = ref(false)
 const errorMessage = ref('')
 const product = ref(null)
@@ -45,6 +47,7 @@ const canOffShelf = computed(() => isSeller.value && isOnSale.value && !isTakenD
 const canOnShelf = computed(() => isSeller.value && !isOnSale.value && !isTakenDown.value)
 const canEdit = computed(() => isSeller.value && !isTakenDown.value)
 const canContact = computed(() => isOnSale.value && Boolean(product.value?.contact_info))
+const canMessage = computed(() => isOnSale.value && !isTakenDown.value && !isSeller.value)
 const publishedAt = computed(() =>
   formatUtcToLocal(product.value?.created_at, { fallback: '--' })
 )
@@ -93,6 +96,27 @@ async function copyContact() {
     throw new Error('clipboard unavailable')
   } catch {
     ElMessage.info(`卖家联系方式：${contact}`)
+  }
+}
+
+async function contactSeller() {
+  const productId = product.value?.id
+  if (!productId || !canMessage.value || contacting.value) return
+  if (!authStore.isLoggedIn) {
+    await router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  const token = authStore.token
+  contacting.value = true
+  try {
+    const conversation = await createConversation(productId)
+    if (authStore.token === token && String(product.value?.id) === String(productId)) {
+      await router.push({ name: 'Messages', params: { id: conversation.id } })
+    }
+  } catch {
+    // Shared request interceptor reports the API error.
+  } finally {
+    contacting.value = false
   }
 }
 
@@ -299,9 +323,11 @@ onMounted(load)
                 </el-button>
                 <el-button
                   type="primary"
-                  :disabled="!canContact"
-                  :icon="Copy"
-                  @click="copyContact"
+                  v-if="!isSeller"
+                  :disabled="!canMessage"
+                  :loading="contacting"
+                  :icon="MessageCircle"
+                  @click="contactSeller"
                 >
                   联系卖家
                 </el-button>

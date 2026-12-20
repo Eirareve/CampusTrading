@@ -93,6 +93,14 @@ export const routes = [
         meta: { title: '任务详情' },
       },
 
+      // 商品私信
+      {
+        path: 'messages/:id?',
+        name: 'Messages',
+        component: () => import('@/views/messages/MessageCenterView.vue'),
+        meta: { title: '消息中心', requiresAuth: true },
+      },
+
       // 个人中心（均需登录）
       {
         path: 'profile/content/:kind(products|lost-found|errands)/:id',
