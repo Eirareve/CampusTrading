@@ -86,8 +86,8 @@ export async function fetchProductCategories() {
 }
 
 /** 商品详情。 */
-export async function fetchProductDetail(id) {
-  const response = await request.get(`/products/${encodeURIComponent(id)}`)
+export async function fetchProductDetail(id, config = {}) {
+  const response = await request.get(`/products/${encodeURIComponent(id)}`, config)
   return normalizeProduct(response?.data)
 }
 

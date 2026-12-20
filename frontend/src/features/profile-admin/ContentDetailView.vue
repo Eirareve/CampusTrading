@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import ConversationContactButton from '@/components/ConversationContactButton.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import DemoNotice from './DemoNotice.vue'
@@ -71,6 +72,11 @@ const steps = [ ['pending', '待接单', 'created_at'], ['in_progress', '进行�
           </template>
         </div>
         <div class="ct-panel__footer pa-actions"><router-link :to="back.to"><el-button>返回列表</el-button></router-link>
+          <ConversationContactButton
+            v-if="!admin && kind === 'errands' && !item.is_deleted && item.moderation_status !== 'taken_down' && item.accepter_id && ['in_progress', 'pending_confirm'].includes(item.status) && [String(item.publisher_id), String(item.accepter_id)].includes(String(auth.userInfo?.id))"
+            kind="errand" :subject-id="item.id"
+            :label="String(item.publisher_id) === String(auth.userInfo?.id) ? '联系接单人' : '联系发布者'"
+          />
           <el-button v-if="action" type="primary" :loading="Boolean(pending)" @click="act">{{ action.label }}</el-button>
         </div>
       </template>

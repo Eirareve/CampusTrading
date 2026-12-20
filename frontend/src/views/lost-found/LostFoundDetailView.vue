@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CheckCircle2 } from 'lucide-vue-next'
 import { fetchLostFoundDetail, resolveLostFoundItem, ITEM_TYPE_LABEL } from '@/api/lostFound'
+import ConversationContactButton from '@/components/ConversationContactButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -155,6 +156,11 @@ async function handleResolve() {
           <router-link to="/lost-found">
             <el-button>返回信息大厅</el-button>
           </router-link>
+          <ConversationContactButton
+            v-if="item.status !== 'resolved' && String(item.publisher_id) !== String(auth.userInfo?.id)"
+            kind="lost_found" :subject-id="item.id"
+            :label="auth.isLoggedIn ? '联系发布者' : '登录后联系发布者'"
+          />
           <router-link
             v-if="canManage"
             :to="{ name: 'LostFoundEdit', params: { id: item.id } }"

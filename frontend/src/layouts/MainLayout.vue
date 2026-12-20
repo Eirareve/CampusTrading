@@ -8,13 +8,16 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  MessageCircle,
   User,
 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
+import { useMessageStore } from '@/stores/message'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const messageStore = useMessageStore()
 
 const navItems = [
   { num: '01', label: '二手交易', path: '/products' },
@@ -84,6 +87,18 @@ function handleCommand(command) {
           </template>
 
           <template v-else>
+            <router-link
+              to="/messages"
+              :class="['ct-header__messages', { 'is-active': isNavActive('/messages') }]"
+              :aria-label="`消息中心，${messageStore.unreadCount} 条未读消息`"
+              title="消息中心"
+            >
+              <MessageCircle :size="19" :stroke-width="1.7" />
+              <span class="ct-header__messages-label">消息</span>
+              <span v-if="messageStore.unreadCount" class="ct-header__unread">
+                {{ messageStore.unreadCount > 99 ? '99+' : messageStore.unreadCount }}
+              </span>
+            </router-link>
             <el-dropdown trigger="click" placement="bottom-end" @command="handleCommand">
               <button type="button" class="ct-header__user">
                 <el-avatar
@@ -286,6 +301,35 @@ function handleCommand(command) {
   padding-right: 16px;
 }
 
+.ct-header__messages {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: var(--ct-radius-round);
+  padding: 7px 10px;
+  color: var(--ct-text-secondary);
+  font-size: var(--ct-font-size-sm);
+}
+.ct-header__messages:hover, .ct-header__messages.is-active {
+  background: var(--ct-bg-subtle);
+  border-color: var(--ct-border);
+  color: var(--ct-accent);
+}
+.ct-header__unread {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ct-accent);
+  color: white;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
 .ct-header__user {
   display: inline-flex;
   align-items: center;
@@ -350,6 +394,7 @@ function handleCommand(command) {
     gap: 12px;
   }
 
+  .ct-header__messages-label,
   .ct-header__brand-divider,
   .ct-header__brand-name,
   .ct-header__nav-num,

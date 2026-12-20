@@ -9,6 +9,7 @@ import {
   deliverErrand,
   fetchErrandDetail,
 } from '@/api/errand'
+import ConversationContactButton from '@/components/ConversationContactButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -218,6 +219,11 @@ onMounted(load)
             <el-button>返回任务大厅</el-button>
           </router-link>
 
+          <ConversationContactButton
+            v-if="isLoggedIn && item.accepter_id && ['in_progress', 'pending_confirm'].includes(item.status) && (isPublisher || isAccepter)"
+            kind="errand" :subject-id="item.id"
+            :label="isPublisher ? '联系接单人' : '联系发布者'"
+          />
           <el-button
             v-if="action && action.type === 'login'"
             type="primary"
