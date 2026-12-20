@@ -91,7 +91,7 @@ def main() -> None:
             print(f"[OK]   当前 UTC 时间  : {info['utc_now']}")
             assert info["s_tz"] == "+00:00", f"会话时区非 UTC: {info['s_tz']}"
 
-            # 3. 检查 7 张核心表及初始数据量
+            # 3. 检查 10 张核心表及当前数据量
             tables = [
                 "users",
                 "product_categories",
@@ -100,6 +100,9 @@ def main() -> None:
                 "lost_found_items",
                 "errands",
                 "admin_audit_logs",
+                "conversations",
+                "messages",
+                "message_images",
             ]
             print("[OK]   核心数据表统计 :")
             for tbl in tables:
