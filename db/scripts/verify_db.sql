@@ -1,7 +1,7 @@
 -- ============================================================================
 -- 校园交易平台 —— 数据库初始化与约束自动验证脚本
--- 用途：验证 MySQL 版本、UTC 时区、字符集、7 张表数据、CHECK 约束、外键约束及
---       跑腿并发接单原子 UPDATE；所有写入测试均会回滚，不污染初始化数据。
+-- 用途：验证 MySQL 版本、UTC 时区、字符集、10 张表数据、CHECK 约束、外键约束、
+--       私信与附件级联规则及跑腿并发接单原子 UPDATE；所有写入测试均会回滚，不污染数据。
 -- ============================================================================
 
 USE `campus_trading_platform`;
@@ -16,14 +16,17 @@ SELECT
   @@collation_server         AS server_collation,
   UTC_TIMESTAMP(3)           AS utc_now_ms;
 
--- 2. 7 张业务表及初始化行数核验
+-- 2. 10 张业务表及当前行数核验
 SELECT 'users'              AS table_name, COUNT(*) AS row_count FROM `users`
 UNION ALL SELECT 'product_categories', COUNT(*) FROM `product_categories`
 UNION ALL SELECT 'products',           COUNT(*) FROM `products`
 UNION ALL SELECT 'product_images',     COUNT(*) FROM `product_images`
 UNION ALL SELECT 'lost_found_items',   COUNT(*) FROM `lost_found_items`
 UNION ALL SELECT 'errands',            COUNT(*) FROM `errands`
-UNION ALL SELECT 'admin_audit_logs',   COUNT(*) FROM `admin_audit_logs`;
+UNION ALL SELECT 'admin_audit_logs',   COUNT(*) FROM `admin_audit_logs`
+UNION ALL SELECT 'conversations',      COUNT(*) FROM `conversations`
+UNION ALL SELECT 'messages',           COUNT(*) FROM `messages`
+UNION ALL SELECT 'message_images',     COUNT(*) FROM `message_images`;
 
 -- 3. 约束生效性与并发抢单原子 SQL 自动化测试（执行完毕自动清理）
 DROP PROCEDURE IF EXISTS `_verify_campus_db_constraints`;
@@ -33,6 +36,11 @@ CREATE PROCEDURE `_verify_campus_db_constraints`()
 BEGIN
   DECLARE v_err_code INT DEFAULT 0;
   DECLARE v_rows INT DEFAULT 0;
+  DECLARE v_tmp_errand_id BIGINT UNSIGNED DEFAULT 0;
+  DECLARE v_tmp_prod_id BIGINT UNSIGNED DEFAULT 0;
+  DECLARE v_tmp_conv_id BIGINT UNSIGNED DEFAULT 0;
+  DECLARE v_tmp_msg_id BIGINT UNSIGNED DEFAULT 0;
+  DECLARE v_img_left INT DEFAULT 0;
 
   -- 捕获常见约束错误码（3819=CHECK约束, 1451=外键RESTRICT, 1062=唯一索引冲突）
   DECLARE CONTINUE HANDLER FOR 3819 SET v_err_code = 3819;
@@ -134,12 +142,16 @@ BEGIN
     IF(v_err_code = 1451, 'PASS', 'FAIL')
   );
 
-  -- 用例 9 & 10：跑腿并发抢单原子 UPDATE（首次成功 affected=1，二次抢单冲突 affected=0，测试后统一回滚）
+  -- 用例 9 & 10：跑腿并发抢单原子 UPDATE（事务内新建临时待接单任务，首次成功 affected=1，二次抢单冲突 affected=0，测试后统一回滚）
+    INSERT INTO `errands` (`publisher_id`, `start_location`, `end_location`, `fee_cents`, `item_desc`, `contact_info`, `status`)
+    VALUES (3, '校门口快递驿站', '二栋宿舍楼下', 500, '临时并发抢单校验任务', '13800000003', 'pending');
+    SET v_tmp_errand_id = LAST_INSERT_ID();
+
     UPDATE `errands`
     SET `accepter_id` = 4,
         `status`      = 'in_progress',
         `accepted_at` = UTC_TIMESTAMP(3)
-    WHERE `id` = 301
+    WHERE `id` = v_tmp_errand_id
       AND `is_deleted` = 0
       AND `moderation_status` = 'normal'
       AND `status` = 'pending'
@@ -153,12 +165,12 @@ BEGIN
       IF(v_rows = 1, 'PASS', 'FAIL')
     );
 
-    -- 模拟另一名用户（id=2）并发抢同一单 301
+    -- 模拟另一名用户（id=2）并发抢同一单
     UPDATE `errands`
     SET `accepter_id` = 2,
         `status`      = 'in_progress',
         `accepted_at` = UTC_TIMESTAMP(3)
-    WHERE `id` = 301
+    WHERE `id` = v_tmp_errand_id
       AND `is_deleted` = 0
       AND `moderation_status` = 'normal'
       AND `status` = 'pending'
@@ -171,6 +183,84 @@ BEGIN
       CONCAT('affected=', v_rows),
       IF(v_rows = 0, 'PASS', 'FAIL')
     );
+
+  -- 用例 11：lost_found_items 图片字段成对出现 CHECK（仅有 image_data 无 content_type 必须拦截）
+  SET v_err_code = 0;
+  INSERT INTO `lost_found_items` (`publisher_id`, `item_type`, `item_name`, `location`, `contact_info`, `description`, `status`, `image_data`)
+  VALUES (2, 'lost', '缺失MIME测试', '图书馆', '13800000002', '测试', 'searching', 0xFFD8FFE0);
+  INSERT INTO `_verify_results` VALUES (
+    'chk_lost_found_image_blocks_missing_mime',
+    'ERR_3819',
+    CONCAT('ERR_', v_err_code),
+    IF(v_err_code = 3819, 'PASS', 'FAIL')
+  );
+
+  -- 事务内创建临时商品用于隔离验证私信表约束（回滚后自动清理，不影响既有业务数据）
+  INSERT INTO `products` (`seller_id`, `category_id`, `title`, `price_cents`, `description`, `contact_info`)
+  VALUES (2, 1, '临时私信校验商品', 100, '校验后自动回滚', '13800000002');
+  SET v_tmp_prod_id = LAST_INSERT_ID();
+
+  -- 用例 12：conversations 禁止自己联系自己 CHECK（buyer_id = seller_id 必须拦截）
+  SET v_err_code = 0;
+  INSERT INTO `conversations` (`product_id`, `buyer_id`, `seller_id`)
+  VALUES (v_tmp_prod_id, 2, 2);
+  INSERT INTO `_verify_results` VALUES (
+    'chk_conversations_no_self_chat',
+    'ERR_3819',
+    CONCAT('ERR_', v_err_code),
+    IF(v_err_code = 3819, 'PASS', 'FAIL')
+  );
+
+  -- 用例 13：conversations 跨业务对象互斥 CHECK（同时绑定商品和失物必须拦截）
+  SET v_err_code = 0;
+  INSERT INTO `conversations` (`product_id`, `lost_found_id`, `buyer_id`, `seller_id`)
+  VALUES (v_tmp_prod_id, 201, 3, 2);
+  INSERT INTO `_verify_results` VALUES (
+    'chk_conversations_single_subject',
+    'ERR_3819',
+    CONCAT('ERR_', v_err_code),
+    IF(v_err_code = 3819, 'PASS', 'FAIL')
+  );
+
+  -- 用例 14：conversations 同商品同买家唯一约束（重复创建必须拦截）
+  INSERT INTO `conversations` (`product_id`, `buyer_id`, `seller_id`)
+  VALUES (v_tmp_prod_id, 3, 2);
+  SET v_tmp_conv_id = LAST_INSERT_ID();
+  SET v_err_code = 0;
+  INSERT INTO `conversations` (`product_id`, `buyer_id`, `seller_id`)
+  VALUES (v_tmp_prod_id, 3, 2);
+  INSERT INTO `_verify_results` VALUES (
+    'uk_conversations_product_buyer_blocks_duplicate',
+    'ERR_1062',
+    CONCAT('ERR_', v_err_code),
+    IF(v_err_code = 1062, 'PASS', 'FAIL')
+  );
+
+  -- 用例 15：messages 消息内容不可为空白 CHECK
+  SET v_err_code = 0;
+  INSERT INTO `messages` (`conversation_id`, `sender_id`, `content`)
+  VALUES (v_tmp_conv_id, 3, '   ');
+  INSERT INTO `_verify_results` VALUES (
+    'chk_messages_content_blocks_blank',
+    'ERR_3819',
+    CONCAT('ERR_', v_err_code),
+    IF(v_err_code = 3819, 'PASS', 'FAIL')
+  );
+
+  -- 用例 16：message_images 外键 ON DELETE CASCADE（删除消息时自动清理图片附件）
+  INSERT INTO `messages` (`conversation_id`, `sender_id`, `content`)
+  VALUES (v_tmp_conv_id, 3, '[图片]');
+  SET v_tmp_msg_id = LAST_INSERT_ID();
+  INSERT INTO `message_images` (`message_id`, `data`)
+  VALUES (v_tmp_msg_id, 0xFFD8FFE0);
+  DELETE FROM `messages` WHERE `id` = v_tmp_msg_id;
+  SELECT COUNT(*) INTO v_img_left FROM `message_images` WHERE `message_id` = v_tmp_msg_id;
+  INSERT INTO `_verify_results` VALUES (
+    'fk_message_images_cascade_delete',
+    'remaining=0',
+    CONCAT('remaining=', v_img_left),
+    IF(v_img_left = 0, 'PASS', 'FAIL')
+  );
   ROLLBACK;
 
   SELECT * FROM `_verify_results`;
