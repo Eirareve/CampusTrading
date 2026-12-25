@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import { publicImages, imagePath } from '../frontend/src/public-images.mjs'
 
 for (const src of publicImages.keys()) {
-  const input = 'frontend/public' + src
+  const input = (src.startsWith('/illustrations/') ? 'frontend/public' : 'backend') + src
   const output = 'image-dist' + imagePath(src)
   await mkdir(dirname(output), { recursive: true })
   const result = await sharp(input)

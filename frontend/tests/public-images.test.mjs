@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imagePath, publicImages } from '../src/public-images.mjs'
 
-test('only the three original illustrations use the CDN', () => {
-  assert.equal(publicImages.size, 3)
+test('the three original illustrations and two named reference photos use the CDN', () => {
+  assert.equal(publicImages.size, 5)
+  assert.equal(imagePath('/static/uploads/products/101_reference.jpg'), '/v1/software-engineering-6.webp')
+  assert.equal(imagePath('/static/uploads/products/102_reference.jpg'), '/v1/m330-silent-plus.webp')
   for (const name of ['campus-desk-books', 'campus-errand-bike', 'campus-lost-keys']) {
     assert.equal(imagePath('/illustrations/' + name + '.jpg'), '/v1/' + name + '.webp')
   }

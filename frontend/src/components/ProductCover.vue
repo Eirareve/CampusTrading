@@ -1,4 +1,6 @@
 <script setup>
+import { imagePath } from '@/public-images.mjs'
+import HostedImage from '@/components/HostedImage.vue'
 import { computed, ref, watch } from 'vue'
 import { ImageOff } from 'lucide-vue-next'
 
@@ -26,6 +28,7 @@ const props = defineProps({
   },
 })
 
+const reference = computed(() => props.src?.startsWith('/static/uploads/products/') && !!imagePath(props.src))
 const failed = ref(false)
 
 watch(
@@ -68,12 +71,13 @@ function handleError() {
       `is-${state}`,
     ]"
   >
-    <img
+    <HostedImage
       v-if="showImage"
       :src="src"
       :alt="alt"
       class="product-cover__img"
-      loading="lazy"
+      :class="{ 'is-reference': reference }"
+      :loading="variant === 'hero' ? 'eager' : 'lazy'"
       @error="handleError"
     />
 
@@ -85,6 +89,7 @@ function handleError() {
       </span>
     </div>
 
+    <span v-if="showImage && reference && variant !== 'thumb'" class="product-cover__source">网络参考图</span>
     <span v-if="showImage && showTag && categoryName" class="product-cover__tag">
       {{ categoryName }}
     </span>
@@ -109,6 +114,22 @@ function handleError() {
   object-fit: cover;
   display: block;
   transition: transform 320ms ease;
+}
+
+.product-cover__img.is-reference {
+  object-fit: contain;
+  background: white;
+}
+
+.product-cover__source {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 90%);
+  color: #665c51;
+  font-size: 11px;
 }
 
 .product-cover__fallback {

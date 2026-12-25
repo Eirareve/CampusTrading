@@ -30,7 +30,13 @@ INSERT INTO `products` (`id`, `seller_id`, `category_id`, `title`, `price_cents`
 AS `new_p`
 ON DUPLICATE KEY UPDATE `title` = `new_p`.`title`;
 
--- 3. 仓库未附带商品原图，不写入无效的图片路径。实际上传由商品接口保存。
+-- 3. 仅为两件示例商品提供网络参考图。
+INSERT INTO `product_images` (`id`, `product_id`, `image_url`, `file_size_bytes`, `mime_type`, `sort_order`, `created_at`) VALUES
+  (1001, 101, '/static/uploads/products/101_reference.jpg',  82037, 'image/jpeg', 1, '2026-11-21 06:00:00.000'),
+  (1003, 102, '/static/uploads/products/102_reference.jpg',  50778, 'image/jpeg',  1, '2026-11-21 07:30:00.000')
+AS `new_img`
+ON DUPLICATE KEY UPDATE `image_url` = `new_img`.`image_url`,
+  `file_size_bytes` = `new_img`.`file_size_bytes`, `mime_type` = `new_img`.`mime_type`;
 
 -- 4. 测试失物招领
 INSERT INTO `lost_found_items` (`id`, `publisher_id`, `item_type`, `item_name`, `location`, `contact_info`, `description`, `status`, `resolved_at`, `moderation_status`, `is_deleted`, `created_at`) VALUES
