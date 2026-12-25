@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: campus-trading
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DEMO_PASSWORD
+        value: Demo123456
