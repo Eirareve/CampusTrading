@@ -32,11 +32,11 @@ ON DUPLICATE KEY UPDATE `title` = `new_p`.`title`;
 
 -- 3. 测试商品图片（sort_order = 1 为封面图）
 INSERT INTO `product_images` (`id`, `product_id`, `image_url`, `file_size_bytes`, `mime_type`, `sort_order`, `created_at`) VALUES
-  (1001, 101, '/static/uploads/products/101_1.jpg',  245120, 'image/jpeg', 1, '2026-11-21 06:00:00.000'),
-  (1002, 101, '/static/uploads/products/101_2.jpg',  312800, 'image/jpeg', 2, '2026-11-21 06:00:00.000'),
-  (1003, 102, '/static/uploads/products/102_1.png',  418900, 'image/png',  1, '2026-11-21 07:30:00.000'),
-  (1004, 103, '/static/uploads/products/103_1.webp', 198400, 'image/webp', 1, '2026-11-21 08:00:00.000'),
-  (1005, 104, '/static/uploads/products/104_1.jpg',  150000, 'image/jpeg', 1, '2026-11-21 09:00:00.000')
+  (1001, 101, '/static/uploads/products/101_1.jpg',  57023, 'image/jpeg', 1, '2026-11-21 06:00:00.000'),
+  (1002, 101, '/static/uploads/products/101_2.jpg',  62468, 'image/jpeg', 2, '2026-11-21 06:00:00.000'),
+  (1003, 102, '/static/uploads/products/102_1.png',  50352, 'image/png',  1, '2026-11-21 07:30:00.000'),
+  (1004, 103, '/static/uploads/products/103_1.webp', 53268, 'image/webp', 1, '2026-11-21 08:00:00.000'),
+  (1005, 104, '/static/uploads/products/104_1.jpg',  19553, 'image/jpeg', 1, '2026-11-21 09:00:00.000')
 AS `new_img`
 ON DUPLICATE KEY UPDATE `image_url` = `new_img`.`image_url`;
 
