@@ -1,4 +1,5 @@
 <script setup>
+import HostedImage from '@/components/HostedImage.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, Plus, RefreshCw } from 'lucide-vue-next'
@@ -140,7 +141,7 @@ onMounted(() => {
 
     <section class="hall-showcase" aria-label="商品分类导航">
       <div class="hall-showcase__thumb" aria-hidden="true">
-        <img
+        <HostedImage
           src="/illustrations/campus-desk-books.jpg"
           alt=""
           class="hall-showcase__img is-cropped"

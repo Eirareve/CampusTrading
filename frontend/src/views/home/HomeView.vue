@@ -1,4 +1,5 @@
 <script setup>
+import HostedImage from '@/components/HostedImage.vue'
 import { ArrowRight, ArrowUpRight, Bike, FileText, MapPin, PackageSearch, Plus, ShoppingBag } from 'lucide-vue-next'
 import EditorialIllustration from '@/components/EditorialIllustration.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -53,7 +54,7 @@ const shortcuts = [
           <div class="collage-card collage-card--main">
             <span class="collage-tape" />
             <div class="collage-frame">
-              <img
+              <HostedImage
                 src="/illustrations/campus-desk-books.jpg"
                 alt=""
                 class="collage-img is-cropped"
@@ -66,7 +67,7 @@ const shortcuts = [
 
           <div class="collage-card collage-card--sub">
             <div class="collage-frame">
-              <img
+              <HostedImage
                 src="/illustrations/campus-errand-bike.jpg"
                 alt=""
                 class="collage-img is-cropped-lg"
@@ -96,7 +97,7 @@ const shortcuts = [
         </div>
 
         <div class="bento-visual bento-visual--lg" aria-hidden="true">
-          <img
+          <HostedImage
             src="/illustrations/campus-desk-books.jpg"
             alt=""
             class="bento-visual__img is-cropped"
@@ -143,7 +144,7 @@ const shortcuts = [
         </div>
 
         <div class="bento-visual" aria-hidden="true">
-          <img
+          <HostedImage
             src="/illustrations/campus-lost-keys.jpg"
             alt=""
             class="bento-visual__img"
@@ -176,7 +177,7 @@ const shortcuts = [
         </div>
 
         <div class="bento-visual" aria-hidden="true">
-          <img
+          <HostedImage
             src="/illustrations/campus-errand-bike.jpg"
             alt=""
             class="bento-visual__img is-cropped-lg"

@@ -1,4 +1,5 @@
 <script setup>
+import HostedImage from '@/components/HostedImage.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, MapPin, Plus } from 'lucide-vue-next'
@@ -85,7 +86,7 @@ onMounted(fetchList)
 
     <section class="hall-showcase" aria-label="任务状态导航">
       <div class="hall-showcase__thumb" aria-hidden="true">
-        <img
+        <HostedImage
           src="/illustrations/campus-errand-bike.jpg"
           alt=""
           class="hall-showcase__img is-cropped-lg"
