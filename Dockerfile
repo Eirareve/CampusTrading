@@ -28,9 +28,9 @@ RUN chmod +x ./docker-entrypoint.sh
 
 ENV PORT=8000 \
     APP_ENV=production \
-    CORS_ORIGINS='["*"]' \
-    DEMO_PASSWORD=Demo123456
+    CORS_ORIGINS='["*"]'
 
 EXPOSE 8000
 
-CMD ["./docker-entrypoint.sh"]
+# Always initialize the isolated demo database before serving requests.
+ENTRYPOINT ["./docker-entrypoint.sh"]

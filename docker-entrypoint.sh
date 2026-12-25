@@ -86,13 +86,14 @@ export PYTHONPATH=/app/backend
 echo "[CampusTrading] 3/4 Initializing demo account passwords..."
 python - <<'PY'
 import os
+import secrets
 from sqlalchemy import select
 from app.core.security import hash_password
 from app.db.session import get_session_factory
 from app.db.uow import UnitOfWork
 from app.modules.auth.model import User
 
-demo_pwd = os.environ.get("DEMO_PASSWORD", "Demo123456")
+demo_pwd = os.environ.get("DEMO_PASSWORD") or secrets.token_urlsafe(24)
 with get_session_factory()() as db:
     with UnitOfWork(db):
         users = db.scalars(select(User)).all()
