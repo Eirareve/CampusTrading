@@ -1,5 +1,4 @@
 <script setup>
-import HostedImage from '@/components/HostedImage.vue'
 import { computed, ref, watch } from 'vue'
 import { ImageOff } from 'lucide-vue-next'
 
@@ -69,12 +68,12 @@ function handleError() {
       `is-${state}`,
     ]"
   >
-    <HostedImage
+    <img
       v-if="showImage"
       :src="src"
       :alt="alt"
       class="product-cover__img"
-      :loading="variant === 'hero' ? 'eager' : 'lazy'"
+      loading="lazy"
       @error="handleError"
     />
 

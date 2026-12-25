@@ -1,5 +1,4 @@
 <script setup>
-import HostedImage from '@/components/HostedImage.vue'
 import { ImageOff } from 'lucide-vue-next'
 
 defineProps({
@@ -16,7 +15,7 @@ defineProps({
 
 <template>
   <div class="item-thumb" :class="{ 'is-empty': !src }">
-    <HostedImage v-if="src" :src="src" :alt="alt" class="item-thumb__img" />
+    <img v-if="src" :src="src" :alt="alt" class="item-thumb__img" />
     <div v-else class="item-thumb__empty">
       <ImageOff :size="18" :stroke-width="1.5" />
       <span>暂无图像</span>

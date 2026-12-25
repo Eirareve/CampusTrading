@@ -6,13 +6,12 @@ import sharp from 'sharp'
 import { publicImages, imagePath } from '../frontend/src/public-images.mjs'
 
 for (const src of publicImages.keys()) {
-  const illustration = src.startsWith('/illustrations/')
-  const input = (illustration ? 'frontend/public' : 'backend') + src
+  const input = 'frontend/public' + src
   const output = 'image-dist' + imagePath(src)
   await mkdir(dirname(output), { recursive: true })
   const result = await sharp(input)
     .rotate()
-    .resize({ width: illustration ? 800 : 960, withoutEnlargement: true })
+    .resize({ width: 800, withoutEnlargement: true })
     .webp({ quality: 80, effort: 5 })
     .toFile(output)
   console.log(src, (await stat(input)).size, '->', output, result.size)

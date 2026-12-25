@@ -13,11 +13,11 @@ SET time_zone = '+00:00';
 
 -- 1. 测试用户
 INSERT INTO `users` (`id`, `username`, `password_hash`, `nickname`, `phone`, `avatar_url`, `role`, `is_active`, `banned_at`, `banned_reason`, `created_at`) VALUES
-  (1, 'admin01',  '$2b$12$PLACEHOLDER_HASH_ADMIN01_REPLACE_BEFORE_USE_XXXXXXXXXX', '平台管理员', '13800000001', '/static/avatars/admin.png',   'admin', 1, NULL, NULL, '2026-11-20 01:00:00.000'),
-  (2, 'lin_stu',  '$2b$12$PLACEHOLDER_HASH_LINSTU_REPLACE_BEFORE_USE_XXXXXXXXXXX', '林同学',     '13800000002', '/static/avatars/default.png', 'user',  1, NULL, NULL, '2026-11-20 02:00:00.000'),
-  (3, 'zhou_stu', '$2b$12$PLACEHOLDER_HASH_ZHOUSTU_REPLACE_BEFORE_USE_XXXXXXXXXX', '周同学',     '13800000003', '/static/avatars/default.png', 'user',  1, NULL, NULL, '2026-11-20 02:15:00.000'),
-  (4, 'chen_stu', '$2b$12$PLACEHOLDER_HASH_CHENSTU_REPLACE_BEFORE_USE_XXXXXXXXXX', '陈同学',     '13800000004', '/static/avatars/default.png', 'user',  1, NULL, NULL, '2026-11-20 02:30:00.000'),
-  (5, 'spam_usr', '$2b$12$PLACEHOLDER_HASH_SPAMUSR_REPLACE_BEFORE_USE_XXXXXXXXXX', '测试封禁号', '13800000005', '/static/avatars/default.png', 'user',  0, '2026-11-21 04:00:00.000', '发布违规广告信息', '2026-11-20 03:00:00.000')
+  (1, 'admin01',  '$2b$12$PLACEHOLDER_HASH_ADMIN01_REPLACE_BEFORE_USE_XXXXXXXXXX', '平台管理员', '13800000001', '',   'admin', 1, NULL, NULL, '2026-11-20 01:00:00.000'),
+  (2, 'lin_stu',  '$2b$12$PLACEHOLDER_HASH_LINSTU_REPLACE_BEFORE_USE_XXXXXXXXXXX', '林同学',     '13800000002', '', 'user',  1, NULL, NULL, '2026-11-20 02:00:00.000'),
+  (3, 'zhou_stu', '$2b$12$PLACEHOLDER_HASH_ZHOUSTU_REPLACE_BEFORE_USE_XXXXXXXXXX', '周同学',     '13800000003', '', 'user',  1, NULL, NULL, '2026-11-20 02:15:00.000'),
+  (4, 'chen_stu', '$2b$12$PLACEHOLDER_HASH_CHENSTU_REPLACE_BEFORE_USE_XXXXXXXXXX', '陈同学',     '13800000004', '', 'user',  1, NULL, NULL, '2026-11-20 02:30:00.000'),
+  (5, 'spam_usr', '$2b$12$PLACEHOLDER_HASH_SPAMUSR_REPLACE_BEFORE_USE_XXXXXXXXXX', '测试封禁号', '13800000005', '', 'user',  0, '2026-11-21 04:00:00.000', '发布违规广告信息', '2026-11-20 03:00:00.000')
 AS `new_u`
 ON DUPLICATE KEY UPDATE `nickname` = `new_u`.`nickname`;
 
@@ -30,15 +30,7 @@ INSERT INTO `products` (`id`, `seller_id`, `category_id`, `title`, `price_cents`
 AS `new_p`
 ON DUPLICATE KEY UPDATE `title` = `new_p`.`title`;
 
--- 3. 测试商品图片（sort_order = 1 为封面图）
-INSERT INTO `product_images` (`id`, `product_id`, `image_url`, `file_size_bytes`, `mime_type`, `sort_order`, `created_at`) VALUES
-  (1001, 101, '/static/uploads/products/101_1.jpg',  57023, 'image/jpeg', 1, '2026-11-21 06:00:00.000'),
-  (1002, 101, '/static/uploads/products/101_2.jpg',  62468, 'image/jpeg', 2, '2026-11-21 06:00:00.000'),
-  (1003, 102, '/static/uploads/products/102_1.png',  50352, 'image/png',  1, '2026-11-21 07:30:00.000'),
-  (1004, 103, '/static/uploads/products/103_1.webp', 53268, 'image/webp', 1, '2026-11-21 08:00:00.000'),
-  (1005, 104, '/static/uploads/products/104_1.jpg',  19553, 'image/jpeg', 1, '2026-11-21 09:00:00.000')
-AS `new_img`
-ON DUPLICATE KEY UPDATE `image_url` = `new_img`.`image_url`;
+-- 3. 仓库未附带商品原图，不写入无效的图片路径。实际上传由商品接口保存。
 
 -- 4. 测试失物招领
 INSERT INTO `lost_found_items` (`id`, `publisher_id`, `item_type`, `item_name`, `location`, `contact_info`, `description`, `status`, `resolved_at`, `moderation_status`, `is_deleted`, `created_at`) VALUES
