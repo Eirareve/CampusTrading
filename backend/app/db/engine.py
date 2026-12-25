@@ -1,6 +1,8 @@
+import ssl
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, event
+from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
 
@@ -14,8 +16,16 @@ def get_engine() -> Engine:
     if settings.database_url is None:
         raise RuntimeError("DATABASE_URL is not configured")
 
+    url = make_url(settings.database_url.get_secret_value())
+    connect_args = {}
+    if (url.host or "").endswith(".tidbcloud.com"):
+        if url.drivername != "mysql+pymysql":
+            raise RuntimeError("TiDB requires mysql+pymysql")
+        connect_args = {"ssl": ssl.create_default_context(), "connect_timeout": 12}
+
     engine = create_engine(
-        settings.database_url.get_secret_value(),
+        url,
+        connect_args=connect_args,
         pool_size=settings.database_pool_size,
         max_overflow=settings.database_max_overflow,
         pool_recycle=settings.database_pool_recycle,

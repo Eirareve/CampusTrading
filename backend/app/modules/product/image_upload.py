@@ -1,9 +1,12 @@
 from io import BytesIO
+import os
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import UploadFile
 from PIL import Image
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 
@@ -60,12 +63,17 @@ def validate_and_read(file: UploadFile) -> tuple[bytes, str, str]:
         ) from exc
 
 
-def save_product_image(file: UploadFile) -> tuple[str, int, str]:
+def save_product_image(file: UploadFile, db: Session) -> tuple[str, int, str]:
     content, mime_type, ext = validate_and_read(file)
-    _ensure_upload_dir()
-
     filename = f"{uuid4().hex}{ext}"
-    target = PRODUCT_UPLOAD_DIR / filename
-    target.write_bytes(content)
+    if os.getenv("RENDER"):
+        db.execute(
+            text("INSERT INTO product_uploads (filename, mime_type, content) VALUES (:name, :mime, :body)"),
+            {"name": filename, "mime": mime_type, "body": content},
+        )
+        db.commit()
+    else:
+        _ensure_upload_dir()
+        (PRODUCT_UPLOAD_DIR / filename).write_bytes(content)
 
     return f"/static/uploads/products/{filename}", len(content), mime_type

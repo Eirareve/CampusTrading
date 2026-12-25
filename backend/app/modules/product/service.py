@@ -1,3 +1,4 @@
+import os
 import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -87,8 +88,16 @@ def _validate_image_urls(images: list[str], *, required: bool = True) -> list[st
     return cleaned
 
 
-def _image_metadata(url: str) -> tuple[int, str]:
+def _image_metadata(db: Session, url: str) -> tuple[int, str]:
     filename = url.rsplit("/", 1)[-1]
+    if os.getenv("RENDER") and re.fullmatch(r"[0-9a-f]{32}\.(?:jpg|png|webp)", filename):
+        row = db.execute(
+            text("SELECT OCTET_LENGTH(content), mime_type FROM product_uploads WHERE filename=:name"),
+            {"name": filename},
+        ).first()
+        if row is None:
+            raise AppError(code="BAD_REQUEST", status_code=400, message="商品图片不存在，请重新上传")
+        return row[0], row[1]
     path = PRODUCT_UPLOAD_DIR / filename
     if path.is_file():
         size = path.stat().st_size
@@ -109,7 +118,7 @@ def _ensure_category_exists(db: Session, category_id: int) -> None:
 
 def _insert_images(db: Session, product_id: int, images: list[str]) -> None:
     for index, image_url in enumerate(images, start=1):
-        size, mime_type = _image_metadata(image_url)
+        size, mime_type = _image_metadata(db, image_url)
         db.execute(
             text(
                 """

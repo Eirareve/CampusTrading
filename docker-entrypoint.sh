@@ -2,6 +2,10 @@
 set -euo pipefail
 
 # 若未配置外部云数据库，则在容器内启动低内存 MariaDB 并自动导入建表/迁移与演示数据
+if [ -n "${RENDER:-}" ] && [ -z "${DATABASE_URL:-}" ]; then
+  echo "DATABASE_URL is required on Render; refusing ephemeral fallback" >&2
+  exit 1
+fi
 if [ -z "${DATABASE_URL:-}" ]; then
   echo "[CampusTrading] 1/4 Starting embedded MariaDB..."
   DATA_DIR="/tmp/mariadb-data"
@@ -83,6 +87,9 @@ fi
 cd /app/backend
 export PYTHONPATH=/app/backend
 
+if [ -n "${RENDER:-}" ]; then
+  python -m scripts.init_tidb
+else
 echo "[CampusTrading] 3/4 Initializing demo account passwords..."
 python - <<'PY'
 import os
@@ -103,6 +110,7 @@ with get_session_factory()() as db:
                 updated += 1
         print(f"[CampusTrading] initialized {updated} demo account passwords")
 PY
+fi
 
 echo "[CampusTrading] 4/4 Starting Uvicorn on 0.0.0.0:${PORT:-8000}..."
 exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}"

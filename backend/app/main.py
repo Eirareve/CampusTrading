@@ -1,8 +1,13 @@
 import logging
+import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from sqlalchemy import text
+
+from app.db.session import get_session_factory
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_router
@@ -29,6 +34,27 @@ configure_cors(app, settings)
 
 static_dir = Path(__file__).resolve().parents[1] / "static"
 static_dir.mkdir(parents=True, exist_ok=True)
+if os.getenv("RENDER"):
+    @app.get("/static/uploads/products/{filename}", include_in_schema=False)
+    def read_product_image(filename: str):
+        if filename in {"101_reference.jpg", "102_reference.jpg"}:
+            return FileResponse(static_dir / "uploads" / "products" / filename)
+        if not re.fullmatch(r"[0-9a-f]{32}\.(?:jpg|png|webp)", filename):
+            raise HTTPException(status_code=404)
+        with get_session_factory()() as db:
+            row = db.execute(
+                text("SELECT mime_type, content FROM product_uploads WHERE filename=:name"),
+                {"name": filename},
+            ).first()
+        if row is None:
+            raise HTTPException(status_code=404)
+        return Response(
+            content=bytes(row[1]),
+            media_type=row[0],
+            headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
+        )
+
+
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 app.include_router(

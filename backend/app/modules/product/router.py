@@ -66,9 +66,10 @@ def get_product_categories(db: SessionDep):
 @router.post("/images", response_model=ApiResponse[ProductImageUploadData])
 def upload_product_image(
     user: CurrentUser,
+    db: SessionDep,
     file: Annotated[UploadFile, File()],
 ):
-    url, size, mime = save_product_image(file)
+    url, size, mime = save_product_image(file, db)
     return success_response(
         data=ProductImageUploadData(url=url, file_size_bytes=size, mime_type=mime),
         message="图片上传成功",
